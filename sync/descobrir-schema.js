@@ -22,18 +22,26 @@ function arg(nome, padrao) {
   return i >= 0 && process.argv[i + 1] != null ? process.argv[i + 1] : padrao
 }
 
+// Reaproveita o config.json (se existir) para não precisar digitar host/caminho do banco.
+let cfgFb = {}
+try {
+  const p = require('path').join(__dirname, 'config.json')
+  if (fs.existsSync(p)) cfgFb = JSON.parse(fs.readFileSync(p, 'utf-8')).firebird || {}
+} catch { /* segue com os padrões/args */ }
+
 const opts = {
-  host: arg('host', 'localhost'),
-  port: Number(arg('porta', 3050)),
-  database: arg('db', ''),
-  user: arg('user', 'SYSDBA'),
-  password: arg('senha', 'masterkey'),
+  host: arg('host', cfgFb.host || 'localhost'),
+  port: Number(arg('porta', cfgFb.porta || 3050)),
+  database: arg('db', cfgFb.banco || ''),
+  user: arg('user', cfgFb.usuario || 'SYSDBA'),
+  password: arg('senha', cfgFb.senha || 'masterkey'),
   lowercase_keys: false,
 }
 const amostra = arg('amostra', '')
 
 if (!opts.database) {
-  console.log('Informe o caminho do banco: node descobrir-schema.js --db "C:\\Siscom\\DADOS.FDB" [--host gransalus]')
+  console.log('Não achei o caminho do banco. Se já existe o config.json nesta pasta, ele será usado automaticamente.')
+  console.log('Senão, informe: node descobrir-schema.js --db "C:\\Siscom\\DADOS.FDB" [--host gransalus]')
   console.log('Dica: o caminho do .FDB costuma aparecer no SiscomHttpSvr.ini ou na tela de login do SiSCom.')
   process.exit(1)
 }
@@ -110,8 +118,8 @@ Firebird.attach(opts, async (err, db) => {
     linhas.push(`Banco: ${opts.host}:${opts.database}`)
     linhas.push(`Tabelas: ${tabelas.length}`)
     linhas.push('')
-    // tabelas com cara de cliente/produto primeiro, para facilitar a leitura
-    const relevante = (t) => /CLI|PROD|ESTOQ|PRECO|TABELA/i.test(t)
+    // tabelas com cara de cliente/produto/orçamento/financeiro primeiro, para facilitar a leitura
+    const relevante = (t) => /CLI|PROD|ESTOQ|PRECO|TABELA|ORCAMENT|ORCAM|PEDIDO|ORDEM|VENDA|ITEM|ITENS|FINANC|TITULO|RECEB|DUPLIC|SALDO|LIMITE|CREDITO|CONDPAG|COND_PAG/i.test(t)
     const ordenadas = [...tabelas.map((t) => t.TABELA)].sort((a, b) => (relevante(b) - relevante(a)) || a.localeCompare(b))
     ordenadas.forEach((t) => {
       linhas.push((relevante(t) ? '>>> ' : '') + t)

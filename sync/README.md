@@ -63,10 +63,10 @@ Observações:
 ### Agendar no Windows (opcional)
 
 Dê **duplo clique em `agendar.bat`** (uma vez só): cria a tarefa
-"GranVendas Sincronizacao", que roda todo dia às 07:00 no PC ligado.
-Cada rodada fica registrada em `sincronizacao.log`. Para mudar o horário,
-edite o `/ST 07:00` dentro do `agendar.bat` e rode de novo; para remover:
-`schtasks /Delete /TN "GranVendas Sincronizacao"`.
+"GranVendas Sincronizacao", que roda **a cada 2 horas** a partir das 07:00 no
+PC ligado. Cada rodada fica registrada em `sincronizacao.log`. Para mudar o
+intervalo, edite o `/MO 2` (a cada 2 horas) dentro do `agendar.bat` e rode de
+novo; para remover: `schtasks /Delete /TN "GranVendas Sincronizacao"`.
 
 ## Alternativa a investigar: API do SiSCom
 
