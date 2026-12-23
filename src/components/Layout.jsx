@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useExpediente } from '../context/ExpedienteContext'
 
@@ -7,6 +9,7 @@ const itens = [
   { to: '/roteiro', ico: '🧭', label: 'Roteiro' },
   { to: '/orcamentos', ico: '📄', label: 'Orçamentos' },
   { to: '/visitas', ico: '📍', label: 'Visitas' },
+  { to: '/compras', ico: '🛒', label: 'Compras' },
   { to: '/produtos', ico: '📦', label: 'Produtos' },
   { to: '/clientes', ico: '🤝', label: 'Clientes' }
 ]
@@ -15,6 +18,11 @@ export default function Layout({ children }) {
   const { perfil, logout } = useAuth()
   const { ligada } = useExpediente()
   const nav = useNavigate()
+  // Compras só aparece para quem está na equipe de compras
+  const [compra, setCompra] = useState(false)
+  useEffect(() => {
+    supabase.from('compras_equipe').select('user_id').maybeSingle().then(({ data }) => setCompra(!!data))
+  }, [perfil?.id])
 
   return (
     <div className="app-shell">
@@ -28,7 +36,7 @@ export default function Layout({ children }) {
       </header>
       <main className="content">{children}</main>
       <nav className="bottom-nav">
-        {itens.map((i) => (
+        {itens.filter((i) => i.to !== '/compras' || compra).map((i) => (
           <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => (isActive ? 'active' : '')}>
             <span className="ico">{i.ico}</span>
             {i.label}

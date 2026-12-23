@@ -145,3 +145,81 @@ input, select, textarea, button { font-family: inherit; font-size: 16px; }
 /* número da visita sobre o marcador no mapa da rota */
 .rota-num { background: transparent; border: none; box-shadow: none; color: #fff; font-weight: 700; font-size: 11px; }
 .rota-num::before { display: none; }
+
+/* Compras: tela escura, em tabela, que ocupa a janela sem rolar a página */
+.app-shell:has(.compras) { background: #1a1a19; }
+.app-shell:has(.compras) .bottom-nav { background: #262624; border-color: #3d3d3a; }
+.content:has(.compras) { max-width: none; padding: 0; background: #1a1a19; }
+.compras {
+  --surface: #262624; --border: #3d3d3a; --texto: #f0efe9; --texto-suave: #a8a69e; --sucesso: #5ccf7f; --erro: #ff7b72;
+  color: var(--texto); background: #1a1a19; color-scheme: dark;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+  height: calc(100dvh - 118px - var(--safe-top) - var(--safe-bottom)); min-height: 420px;
+}
+.compras .muted { color: var(--texto-suave); font-size: 12px; }
+.compras input:not([type=checkbox]), .compras select { width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--texto); font: inherit; font-size: 13px; }
+.compras input:focus, .compras select:focus { outline: 2px solid var(--laranja); outline-offset: -1px; }
+.compras-resumo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 8px; font-size: 14px; }
+.compras-resumo .valor { color: var(--laranja); font-size: 20px; font-weight: 700; }
+.compras-filtros { display: grid; grid-template-columns: 2fr 2fr 1.5fr 1fr 1fr 1fr; gap: 8px; }
+.compras-filtros label { display: block; font-size: 11px; color: var(--texto-suave); }
+.compras-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; font-size: 12.5px; }
+.compras-acoes .spacer, .compras .cotar .spacer { flex: 1; }
+.compras .btn { width: auto; }
+.compras .btn-outline { background: transparent; color: var(--texto); border-color: var(--border); }
+.compras .btn-ghost, .compras .link { background: none; border: none; color: var(--texto-suave); cursor: pointer; font-size: 12.5px; padding: 0; }
+.compras .link { color: var(--laranja); white-space: nowrap; }
+.escolher { position: relative; }
+.escolher .limpar { position: absolute; right: 4px; bottom: 6px; background: none; border: none; color: var(--texto-suave); cursor: pointer; }
+.escolher .opcoes { position: absolute; z-index: 20; top: 100%; left: 0; min-width: 100%; width: max-content; max-width: min(420px, 90vw); max-height: 320px; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.escolher .opcoes button { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; background: none; border: none; color: var(--texto); padding: 7px 10px; font-size: 13px; cursor: pointer; }
+.escolher .opcoes button:hover { background: var(--border); }
+.escolher .opcoes b { color: var(--laranja); }
+.escolher .opcoes small { color: var(--texto-suave); }
+.escolher .opcoes div { padding: 8px 10px; }
+.compras-rolagem { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.compras table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.compras th { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; font-size: 11.5px; font-weight: 600; text-align: left; padding: 8px 10px; white-space: nowrap; }
+.compras td { padding: 4px 10px; line-height: 1.3; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.compras .num { text-align: right; white-space: nowrap; }
+.compras .forte { font-weight: 700; font-size: 14px; }
+.compras tbody tr:hover, .compras tr.aberta { background: #30302e; }
+.compras tr.fora .produto button { color: var(--texto-suave); }
+.compras .produto button { background: none; border: none; color: var(--texto); font: inherit; font-weight: 600; text-align: left; cursor: pointer; padding: 0; }
+.compras .produto .badge { margin-left: 6px; padding: 1px 7px; font-size: 10.5px; }
+.compras .produto { min-width: 250px; }
+.compras input.qtd { height: 30px !important; width: 86px; text-align: right; font-weight: 700; font-size: 14px; }
+.compras .subiu { color: var(--erro); font-weight: 700; }
+.compras .baixou { color: var(--sucesso); font-weight: 700; }
+.compras tr.negativo > td.estoque { color: var(--erro); font-weight: 700; background: rgba(255, 123, 114, .12); }
+.compras tr.negativo > td.produto { box-shadow: inset 3px 0 0 var(--erro); }
+.compras .chip-negativo { background: rgba(255, 123, 114, .12); color: var(--erro); border: 1px solid var(--erro); border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.compras .chip-negativo.on { background: var(--erro); color: #1a1a19; }
+.compras tr.cabeca-forn > td { background: #33312c; border-top: 2px solid var(--laranja); font-size: 13px; }
+.compras tr.cabeca-forn .link { margin-left: 12px; }
+.compras tr.fora > td { opacity: .6; }
+.compras .produto .badge:not([class*="badge-"]) { background: var(--border); color: var(--texto-suave); }
+.compras .aviso { font-size: 12.5px; color: #f0b86a; margin-top: 4px; }
+.compras-indicadores { padding: 0 2px; }
+.compras tr.detalhe > td { background: #1f1f1e; padding: 10px 14px 14px; }
+.detalhe-caixa { max-width: 760px; }
+.detalhe-caixa table { margin: 8px 0; }
+.detalhe-caixa th { position: static; background: none; color: var(--texto-suave); padding: 4px 8px; }
+.detalhe-caixa td { padding: 4px 8px; }
+.compras .cotar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.compras .cotar input { width: 200px; }
+
+/* no celular a página rola normal e cada linha vira um cartão */
+@media (max-width: 860px) {
+  .compras { height: auto; }
+  .compras-filtros { grid-template-columns: 1fr 1fr; }
+  .compras-filtros .larga { grid-column: 1 / -1; }
+  .compras-rolagem { overflow: visible; border: none; background: none; }
+  .compras-rolagem > table, .compras-rolagem > table > tbody { display: block; }
+  .compras-rolagem > table > thead { display: none; }
+  .compras-rolagem > table > tbody > tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .compras-rolagem > table > tbody > tr > td { display: block; border: none; padding: 0; text-align: left; }
+  .compras-rolagem > table > tbody > tr > td[data-rotulo]::before { content: attr(data-rotulo); display: block; font-size: 11px; color: var(--texto-suave); }
+  .compras-rolagem > table > tbody > tr > td.produto, .compras-rolagem > table > tbody > tr.detalhe > td { grid-column: 1 / -1; min-width: 0; }
+  .compras tr.detalhe > td { overflow-x: auto; }
+}
