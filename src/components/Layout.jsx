@@ -9,6 +9,7 @@ const itens = [
   { to: '/roteiro', ico: '🧭', label: 'Roteiro' },
   { to: '/orcamentos', ico: '📄', label: 'Orçamentos' },
   { to: '/visitas', ico: '📍', label: 'Visitas' },
+  { to: '/painel', ico: '📈', label: 'Painel' },
   { to: '/compras', ico: '🛒', label: 'Compras' },
   { to: '/produtos', ico: '📦', label: 'Produtos' },
   { to: '/clientes', ico: '🤝', label: 'Clientes' }
@@ -18,10 +19,13 @@ export default function Layout({ children }) {
   const { perfil, logout } = useAuth()
   const { ligada } = useExpediente()
   const nav = useNavigate()
-  // Compras só aparece para quem está na equipe de compras
-  const [compra, setCompra] = useState(false)
+  // Compras e Painel só aparecem para quem foi liberado
+  const [liberado, setLiberado] = useState({})
   useEffect(() => {
-    supabase.from('compras_equipe').select('user_id').maybeSingle().then(({ data }) => setCompra(!!data))
+    Promise.all([
+      supabase.from('compras_equipe').select('user_id').maybeSingle(),
+      supabase.from('painel_acesso').select('area').limit(1),
+    ]).then(([c, p]) => setLiberado({ '/compras': !!c.data, '/painel': !!p.data?.length }))
   }, [perfil?.id])
 
   return (
@@ -36,7 +40,7 @@ export default function Layout({ children }) {
       </header>
       <main className="content">{children}</main>
       <nav className="bottom-nav">
-        {itens.filter((i) => i.to !== '/compras' || compra).map((i) => (
+        {itens.filter((i) => !(i.to in liberado) || liberado[i.to]).map((i) => (
           <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => (isActive ? 'active' : '')}>
             <span className="ico">{i.ico}</span>
             {i.label}

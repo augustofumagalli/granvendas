@@ -209,11 +209,33 @@ input, select, textarea, button { font-family: inherit; font-size: 16px; }
 .compras .cotar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .compras .cotar input { width: 200px; }
 
+/* Painel (caixa, clientes sumidos, orçamentos sem resposta): mesma casca escura das compras */
+.painel .abas { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.painel .abas button { background: var(--surface); color: var(--texto-suave); border: 1px solid var(--border); border-radius: 99px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.painel .abas button.on { background: var(--laranja); border-color: var(--laranja); color: #fff; }
+.painel .laranja { color: var(--laranja); }
+.painel-filtros { grid-template-columns: 2fr 1fr 3fr; align-items: end; }
+.painel-total { font-size: 13px; padding-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.painel-total label { font-size: 12.5px; }
+.painel-caixa { border: none; background: none; }
+.painel .indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.painel .indicadores > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
+.painel .indicadores span, .painel .indicadores small { font-size: 12px; color: var(--texto-suave); }
+.painel .indicadores b { font-size: 22px; }
+.painel .blocos { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 8px; align-items: start; }
+.painel .blocos section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.painel .blocos h3 { font-size: 13.5px; margin: 4px 0 6px; }
+.painel .blocos h3 .muted { font-weight: 400; margin-left: 6px; }
+.painel .blocos table + h3 { margin-top: 14px; }
+.painel .blocos th { position: static; background: none; color: var(--texto-suave); padding: 4px 6px; }
+.painel .blocos td { padding: 5px 6px; }
+.painel .blocos p { margin: 8px 0 0; }
+
 /* no celular a página rola normal e cada linha vira um cartão */
 @media (max-width: 860px) {
   .compras { height: auto; }
   .compras-filtros { grid-template-columns: 1fr 1fr; }
-  .compras-filtros .larga { grid-column: 1 / -1; }
+  .compras-filtros .larga, .painel-total { grid-column: 1 / -1; }
   .compras-rolagem { overflow: visible; border: none; background: none; }
   .compras-rolagem > table, .compras-rolagem > table > tbody { display: block; }
   .compras-rolagem > table > thead { display: none; }
