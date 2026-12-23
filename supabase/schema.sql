@@ -282,3 +282,98 @@ create policy "visitas_leitura" on storage.objects for select
   using (bucket_id = 'visitas');
 create policy "visitas_apaga_foto" on storage.objects for delete to authenticated
   using (bucket_id = 'visitas' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_gestor()));
+
+-- ============================================================
+-- Compras (sugestão de compra com dados do SiSCom)
+-- Têm preço de custo: acesso só para quem está em compras_equipe.
+-- ============================================================
+create table if not exists public.compras_equipe (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  envia boolean not null default false -- true = conta que o sincronizador usa
+);
+create table if not exists public.compras_dados (
+  id int primary key default 1 check (id = 1),
+  gerado_em timestamptz not null,
+  dados jsonb not null
+);
+create table if not exists public.compras_cotacoes (
+  codigo int not null,
+  fornecedor text not null,
+  preco numeric not null check (preco > 0),
+  user_id uuid default auth.uid(),
+  criado_em timestamptz not null default now(),
+  primary key (codigo, fornecedor)
+);
+create table if not exists public.compras_pedido (
+  codigo int primary key,
+  qtd numeric check (qtd >= 0),
+  sugerido numeric, -- o que o sistema sugeria quando o comprador alterou
+  incluido boolean not null default false,
+  retirado boolean not null default false,
+  atualizado_em timestamptz not null default now()
+);
+create table if not exists public.compras_historico (
+  dia date primary key,
+  resumo jsonb not null
+);
+
+create or replace function public.compras_membro(precisa_enviar boolean default false)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.compras_equipe where user_id = auth.uid() and (envia or not precisa_enviar));
+$$;
+revoke all on function public.compras_membro(boolean) from public, anon;
+grant execute on function public.compras_membro(boolean) to authenticated;
+
+alter table public.compras_equipe enable row level security;
+alter table public.compras_dados enable row level security;
+alter table public.compras_cotacoes enable row level security;
+alter table public.compras_pedido enable row level security;
+alter table public.compras_historico enable row level security;
+revoke all on public.compras_equipe, public.compras_dados, public.compras_cotacoes, public.compras_pedido, public.compras_historico from anon, authenticated;
+grant select on public.compras_equipe to authenticated;
+grant select, insert, update on public.compras_dados, public.compras_historico to authenticated;
+grant select, insert, update, delete on public.compras_cotacoes, public.compras_pedido to authenticated;
+
+create policy equipe_propria on public.compras_equipe for select to authenticated using (user_id = auth.uid());
+create policy dados_ler on public.compras_dados for select to authenticated using (public.compras_membro());
+create policy dados_inserir on public.compras_dados for insert to authenticated with check (public.compras_membro(true));
+create policy dados_atualizar on public.compras_dados for update to authenticated using (public.compras_membro(true)) with check (public.compras_membro(true));
+create policy historico_ler on public.compras_historico for select to authenticated using (public.compras_membro());
+create policy historico_inserir on public.compras_historico for insert to authenticated with check (public.compras_membro(true));
+create policy historico_atualizar on public.compras_historico for update to authenticated using (public.compras_membro(true)) with check (public.compras_membro(true));
+create policy cotacoes_equipe on public.compras_cotacoes for all to authenticated using (public.compras_membro()) with check (public.compras_membro());
+create policy pedido_equipe on public.compras_pedido for all to authenticated using (public.compras_membro()) with check (public.compras_membro());
+
+-- ============================================================
+-- Painel: 'vendas' (clientes sumidos, orçamentos sem resposta) e 'financeiro' (caixa).
+-- Acesso por lista explícita, por área.
+-- ============================================================
+create table if not exists public.painel_acesso (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  area text not null check (area in ('vendas', 'financeiro')),
+  primary key (user_id, area)
+);
+create table if not exists public.painel_dados (
+  area text primary key check (area in ('vendas', 'financeiro')),
+  gerado_em timestamptz not null,
+  dados jsonb not null
+);
+
+create or replace function public.painel_membro(p_area text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.painel_acesso where user_id = auth.uid() and area = p_area);
+$$;
+revoke all on function public.painel_membro(text) from public, anon;
+grant execute on function public.painel_membro(text) to authenticated;
+
+alter table public.painel_acesso enable row level security;
+alter table public.painel_dados enable row level security;
+revoke all on public.painel_acesso, public.painel_dados from anon, authenticated;
+grant select on public.painel_acesso to authenticated;
+grant select, insert, update on public.painel_dados to authenticated;
+
+create policy acesso_proprio on public.painel_acesso for select to authenticated using (user_id = auth.uid());
+create policy painel_ler on public.painel_dados for select to authenticated using (public.painel_membro(area));
+-- quem envia é a conta do sincronizador (compras_equipe.envia)
+create policy painel_inserir on public.painel_dados for insert to authenticated with check (public.compras_membro(true));
+create policy painel_atualizar on public.painel_dados for update to authenticated using (public.compras_membro(true)) with check (public.compras_membro(true));

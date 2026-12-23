@@ -81,3 +81,18 @@ usar essa API em vez de ler o banco direto.
 - O agente só precisa de leitura no Firebird; a escrita é só no Supabase.
 - Não envie backup do banco (`.fbk`/`.fdb`) para fora da empresa — ele contém
   todos os dados, inclusive financeiros. O `schema-siscom.txt` resolve sem isso.
+
+## Tela de Compras (`extrair-compras.js`)
+
+`node extrair-compras.js` lê vendas, compras, pedidos pendentes e estoque do
+SiSCom (somente leitura) e envia para a tabela `compras_dados` do Supabase. O
+`sincronizar.bat` roda isso junto da sincronização (07:00 e 12:00). Só quem está
+em `compras_equipe` vê a tela `/compras`; `envia = true` é a conta do sincronizador.
+
+## Painel (`extrair-painel.js`)
+
+`node extrair-painel.js` lê notas, orçamentos, contas a receber e a pagar e
+pedidos de compra (somente leitura) e envia para `painel_dados`: a área
+`vendas` (clientes sumidos e orçamentos sem resposta há 3 dias ou mais) e a
+área `financeiro` (caixa de 7 dias). Quem vê cada área está em `painel_acesso`.
+Também roda pelo `sincronizar.bat`. O que é comum aos extratores fica em `siscom.js`.
