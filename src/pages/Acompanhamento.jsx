@@ -144,7 +144,7 @@ export default function Acompanhamento() {
 
   return (
     <div>
-      <div className="section-title mb">Acompanhamento</div>
+      <div className="page-title mb">Acompanhamento</div>
 
       <div className="field">
         <label>Vendedor</label>

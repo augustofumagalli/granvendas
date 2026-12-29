@@ -65,7 +65,7 @@ export default function Equipe() {
 
   return (
     <div>
-      <div className="section-title mb">Equipe</div>
+      <div className="page-title mb">Equipe</div>
 
       <div className="card mb">
         <div className="section-title">Novo vendedor</div>

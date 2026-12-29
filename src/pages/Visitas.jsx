@@ -115,7 +115,7 @@ export default function Visitas() {
 
   return (
     <div>
-      <div className="section-title">Visitas</div>
+      <div className="page-title">Visitas</div>
 
       <div className="card mb">
         <div className="row between mb">
@@ -229,7 +229,7 @@ export default function Visitas() {
           {perfil?.papel === 'gestor' && (
             <button
               className="btn btn-outline"
-              style={{ width: '100%', color: '#c0392b', borderColor: '#e6b0aa' }}
+              style={{ width: '100%', color: 'var(--erro)', borderColor: '#F3C4C1' }}
               onClick={() => excluirVisita(detalhe)}
             >
               🗑 Excluir visita

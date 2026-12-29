@@ -227,7 +227,7 @@ export default function Clientes() {
   return (
     <div>
       <div className="between mb">
-        <div className="section-title">Clientes</div>
+        <div className="page-title">Clientes</div>
         <div className="row">
           <button className="btn btn-outline btn-sm" onClick={() => setShowImport(true)}>Importar</button>
           <button className="btn btn-azul btn-sm" onClick={abrirNovo}>+ Novo cliente</button>

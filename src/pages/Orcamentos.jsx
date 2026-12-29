@@ -104,7 +104,7 @@ export default function Orcamentos() {
   return (
     <div>
       <div className="between mb">
-        <div className="section-title">Orçamentos</div>
+        <div className="page-title">Orçamentos</div>
         <button className="btn btn-azul btn-sm" onClick={abrirNovo}>+ Novo orçamento</button>
       </div>
 
@@ -960,7 +960,7 @@ function ModalDetalhe({ orcamento, vendedor, gerir, toast, onEditar, onClose, on
               </div>
 
               <div className="row mt">
-                <button className="btn btn-outline grow" onClick={excluir} disabled={ocupado} style={{ color: '#c0392b', borderColor: '#e6b0aa' }}>
+                <button className="btn btn-outline grow" onClick={excluir} disabled={ocupado} style={{ color: 'var(--erro)', borderColor: '#F3C4C1' }}>
                   🗑 Excluir orçamento
                 </button>
               </div>

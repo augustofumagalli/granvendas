@@ -226,7 +226,7 @@ export default function Roteiro() {
   return (
     <div>
       <div className="between mb">
-        <div className="section-title">Roteiro do dia</div>
+        <div className="page-title">Roteiro do dia</div>
         {itens.length > 0 && (
           <span className="muted">{feitos.length}/{itens.length} visitados</span>
         )}
@@ -370,7 +370,7 @@ export default function Roteiro() {
           <div className="row mt mb">
             <button
               className="btn btn-outline btn-sm"
-              style={{ color: '#c0392b', borderColor: '#e6b0aa' }}
+              style={{ color: 'var(--erro)', borderColor: '#F3C4C1' }}
               onClick={limparRoteiro}
             >
               🗑 Limpar roteiro do dia
