@@ -69,6 +69,28 @@ async function main() {
        FROM TBCADCONTACORRENTE c WHERE c.CODEMPRESA = ? AND c.TIPOCONTA IN ('B', 'C') AND COALESCE(c.INATIVO, 0) = 0`,
     [EMPRESA]
   )
+  // vendas no cartão (portador 5) por plano da maquininha, com a taxa cadastrada em cada plano
+  const cartoes = await q(
+    `SELECT r.CODCONTABANCO, ${texto('c.NOMECONTA', 40)} AS NOME, c.TAXAADM, COALESCE(c.INATIVO, 0) AS INATIVO,
+            COUNT(*) AS QTD, SUM(r.VALORTITULO) AS VALOR
+       FROM TBCONTASRECEBER r
+       JOIN TBCADCONTACORRENTE c ON c.CODEMPRESA = r.CODEMPRESA AND c.CODIGO = r.CODCONTABANCO
+      WHERE r.CODEMPRESA = ? AND r.CODPORTADOR = 5 AND r.DATAEMISSAO > CURRENT_DATE - 365
+      GROUP BY 1, 2, 3, 4`,
+    [EMPRESA]
+  )
+  // tarifas debitadas direto na conta do banco
+  const tarifasBanco = await q(
+    `SELECT ${texto('c.NOMECONTA', 40)} AS BANCO, ${texto('SUBSTRING(m.DESCRICAO FROM 1 FOR 40)', 40)} AS DESCRICAO,
+            COUNT(*) AS QTD, SUM(m.VALOR) AS VALOR
+       FROM TBMOVBANCO m
+       JOIN TBCADCONTACORRENTE c ON c.CODEMPRESA = m.CODEMPRESA AND c.CODIGO = m.CODCONTA
+      WHERE m.CODEMPRESA = ? AND m.TIPO = 'D' AND m.DATA > CURRENT_DATE - 365
+        AND (UPPER(m.DESCRICAO) LIKE 'TARIF%' OR UPPER(m.DESCRICAO) LIKE 'CESTA%' OR UPPER(m.DESCRICAO) LIKE 'IOF%'
+          OR UPPER(m.DESCRICAO) LIKE 'TAXA%' OR UPPER(m.DESCRICAO) LIKE 'PAGAMENTO DE ABERTURA%')
+      GROUP BY 1, 2`,
+    [EMPRESA]
+  )
   // tudo o que foi pago nos últimos 12 meses, por tipo de despesa e fornecedor
   const pagos = await q(
     `SELECT p.TIPODOCTO, ${texto('c.DESCRICAO', 80)} AS TIPO, p.CODFORNECEDOR,
@@ -254,6 +276,7 @@ async function main() {
   const mesAtual = hoje.slice(0, 7)
   const grupos = new Map()
   const fornMerc = new Map()
+  const fixas = new Map()
   let juros = 0, descontos = 0
   for (const r of pagos) {
     const g = grupoDe(r)
@@ -269,6 +292,13 @@ async function main() {
     item.favorecidos.set(fav, (item.favorecidos.get(fav) || 0) + num(r.VALOR))
     grupo.itens.set(nomeItem, item)
     if (g === 'Mercadoria') fornMerc.set(fav, (fornMerc.get(fav) || 0) + num(r.VALOR))
+    if (['Estrutura da loja', 'Veículos e frete', 'Outras despesas'].includes(g)) {
+      const chave = `${fav}|${nomeItem}`
+      const f = fixas.get(chave) ?? { nome: fav, tipo: nomeItem, valor: 0, meses: new Set() }
+      f.valor += num(r.VALOR)
+      f.meses.add(mes)
+      fixas.set(chave, f)
+    }
     juros += num(r.JUROS)
     descontos += num(r.DESCONTOS)
   }
@@ -295,6 +325,50 @@ async function main() {
     fornecedores: [...fornMerc].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([nome, valor]) => ({ nome, valor: arred(valor) })),
   }
 
+  // ---------- taxas e contas fixas: onde dá para economizar ----------
+  const modalidade = (nome) => (/DEBITO|DÉBITO/i.test(nome) ? 'Débito' : /VENC|VISTA/i.test(nome) ? 'Crédito à vista' : 'Crédito parcelado')
+  const porModalidade = new Map()
+  for (const c of cartoes) {
+    const m = modalidade(txt(c.NOME))
+    const a = porModalidade.get(m) ?? { nome: m, valor: 0, taxa: 0, vendas: 0 }
+    a.valor += num(c.VALOR)
+    a.taxa += (num(c.VALOR) * num(c.TAXAADM)) / 100
+    a.vendas += num(c.QTD)
+    porModalidade.set(m, a)
+  }
+  const eElo = (c) => /\bELO\b/i.test(txt(c.NOME))
+  const somaCartao = (lista, campo) => lista.reduce((t, c) => t + (campo === 'taxa' ? (num(c.VALOR) * num(c.TAXAADM)) / 100 : num(c.VALOR)), 0)
+  const classeTarifa = (d) =>
+    /PACOTE|CESTA|BANCARIA|BANCÁRIA|ENCERRAMENTO/i.test(d) ? 'Pacote de serviços da conta'
+      : /LIQUIDA|LQUIDA|LQIUIDA|BOLETO|COBRAN/i.test(d) ? 'Boletos (liquidação e baixa)'
+      : /CONTRATA|ABERTURA|IOF/i.test(d) ? 'Contratação de empréstimo (tarifas e IOF)'
+      : /CART/i.test(d) ? 'Cartão do banco'
+      : /PIX/i.test(d) ? 'Pix' : 'Outras tarifas'
+  const tarifas = new Map()
+  for (const t of tarifasBanco) {
+    const classe = classeTarifa(txt(t.DESCRICAO))
+    const a = tarifas.get(classe) ?? { nome: classe, valor: 0, qtd: 0, bancos: new Map() }
+    a.valor += num(t.VALOR)
+    a.qtd += num(t.QTD)
+    a.bancos.set(txt(t.BANCO), (a.bancos.get(txt(t.BANCO)) || 0) + num(t.VALOR))
+    tarifas.set(classe, a)
+  }
+  const custos = {
+    cartoes: {
+      modalidades: [...porModalidade.values()].sort((a, b) => b.valor - a.valor).map((m) => ({ nome: m.nome, valor: arred(m.valor), taxa: arred(m.taxa), vendas: m.vendas })),
+      elo: { valor: arred(somaCartao(cartoes.filter(eElo))), taxa: arred(somaCartao(cartoes.filter(eElo), 'taxa')) },
+      // a tabela em uso hoje: só os planos ativos
+      tabela: cartoes.filter((c) => !c.INATIVO).sort((a, b) => num(a.TAXAADM) - num(b.TAXAADM)).map((c) => ({ nome: txt(c.NOME), taxa: num(c.TAXAADM), valor: arred(num(c.VALOR)) })),
+    },
+    tarifas: [...tarifas.values()].sort((a, b) => b.valor - a.valor).map((t) => ({
+      nome: t.nome, valor: arred(t.valor), qtd: t.qtd,
+      bancos: [...t.bancos].sort((a, b) => b[1] - a[1]).map(([nome, valor]) => ({ nome, valor: arred(valor) })),
+    })),
+    // o que se repete em pelo menos 6 dos 12 meses
+    fixas: [...fixas.values()].filter((f) => f.meses.size >= 6).sort((a, b) => b.valor - a.valor)
+      .map((f) => ({ nome: f.nome, tipo: f.tipo, valor: arred(f.valor), meses: f.meses.size })),
+  }
+
   const saldoCaixa = arred(num(caixa[0]?.SALDO))
   const saldos = {
     contas: [{ nome: 'Caixa (dinheiro)', saldo: saldoCaixa }, ...contas.map((c) => ({ nome: txt(c.NOME), saldo: arred(num(c.SALDO)) })).filter((c) => Math.abs(c.saldo) >= 0.01).sort((a, b) => b.saldo - a.saldo)],
@@ -316,6 +390,7 @@ async function main() {
     saldos,
     faturamento,
     analise,
+    custos,
     devedores: [...devedores.values()].sort((a, b) => b.valor - a.valor).slice(0, 40),
     receber: fatia(aReceber),
     pagar: fatia(aPagar),
