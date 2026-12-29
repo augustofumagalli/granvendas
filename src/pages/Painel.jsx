@@ -397,6 +397,21 @@ function Analise({ d }) {
           </tbody>
         </table>
       </section>
+      {d.mercado?.ideias?.length > 0 && (
+        <section className="larga">
+          <h3>Novidades do mercado <span className="muted">pesquisa automática do Claude, toda segunda-feira · última em {dataBr(d.mercado.pesquisadoEm)} · confirme com cada empresa antes de decidir</span></h3>
+          <div className="sugestoes">
+            {d.mercado.ideias.map((i) => (
+              <div key={i.titulo} className={i.desde === d.mercado.pesquisadoEm ? 'atacar' : ''}>
+                <small>{i.tema}{i.desde === d.mercado.pesquisadoEm ? ' · novo' : ''}</small>
+                <b>{i.titulo}</b>
+                <p>{i.texto}</p>
+                {i.link && <a href={i.link} target="_blank" rel="noopener noreferrer" className="muted">Fonte: {i.fonte || 'abrir'}</a>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {d.custos && <Economia c={d.custos} juros={tarifas} />}
       <section>
         <h3>De quem você compra mercadoria</h3>
