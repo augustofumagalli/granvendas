@@ -310,7 +310,7 @@ export default function Relatorios() {
 
   return (
     <div>
-      <div className="section-title mb">Relatórios</div>
+      <div className="page-title mb">Relatórios</div>
 
       {ehGestor && (
         <div className="field mb">

@@ -207,7 +207,7 @@ export default function Configuracoes() {
   if (loading) {
     return (
       <div>
-        <div className="section-title mb">Configurações</div>
+        <div className="page-title mb">Configurações</div>
         <div className="center"><div className="spin" /></div>
       </div>
     )
@@ -215,7 +215,7 @@ export default function Configuracoes() {
 
   return (
     <div>
-      <div className="section-title mb">Configurações</div>
+      <div className="page-title mb">Configurações</div>
 
       {perfil?.papel === 'gestor' && (
         <div className="card mb">
@@ -388,7 +388,7 @@ export default function Configuracoes() {
           <button className="btn btn-verde grow" onClick={gravarCondicao} disabled={salvandoCond}>
             {salvandoCond ? <span className="spin" /> : cEditId ? 'Gravar alterações' : 'Gravar'}
           </button>
-          <button className="btn btn-outline" onClick={excluirCondicao} disabled={salvandoCond || !cEditId} style={{ color: '#c0392b', borderColor: '#e6b0aa' }}>
+          <button className="btn btn-outline" onClick={excluirCondicao} disabled={salvandoCond || !cEditId} style={{ color: 'var(--erro)', borderColor: '#F3C4C1' }}>
             Excluir
           </button>
         </div>

@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useExpediente } from '../context/ExpedienteContext'
 import Modal from '../components/Modal'
-import { brl, numero, data, hoje } from '../lib/format'
+import { brl, numero, hoje } from '../lib/format'
 
 export default function Home() {
   const { user, perfil } = useAuth()
@@ -62,10 +62,12 @@ export default function Home() {
 
   return (
     <div>
-      <div className="section-title">Olá, {perfil?.nome || 'vendedor'}</div>
-      <div className="muted mb">{data(hoje())}</div>
+      <div className="saudacao">
+        <h1 className="page-title">Olá, {(perfil?.nome || 'vendedor').split(' ')[0]}</h1>
+        <div className="muted">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      </div>
 
-      <div className="card mb center">
+      <div className="card plataforma mb center">
         {ligada ? (
           pausa ? (
             <>

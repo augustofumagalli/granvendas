@@ -118,7 +118,7 @@ export default function Produtos() {
   return (
     <div>
       <div className="between mb">
-        <h1 className="section-title">Produtos</h1>
+        <h1 className="page-title">Produtos</h1>
         <div className="flex" style={{ gap: 8 }}>
           <button className="btn btn-outline btn-sm" onClick={() => setShowImport(true)}>
             ⬆ Importar preços
