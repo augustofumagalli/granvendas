@@ -55,6 +55,7 @@ export default function Compras() {
   const [historico, setHistorico] = useState([])
   const [aberto, setAberto] = useState(null)
   const [verAnalise, setVerAnalise] = useState(false)
+  const [verOportunidades, setVerOportunidades] = useState(false)
   // coluna e sentido da ordenação; 'urgencia' é a ordem do que precisa ser pedido antes
   const [ordem, setOrdemBruta] = useState(() => localStorage.getItem('compras.ordem') || 'ultima:desc')
   const setOrdem = (o) => { localStorage.setItem('compras.ordem', o); setOrdemBruta(o) }
@@ -357,6 +358,9 @@ export default function Compras() {
           <label><input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mostrar o que não precisa comprar</label>
           <label><input type="checkbox" checked={antigos} onChange={(e) => setAntigos(e.target.checked)} /> Sem compra há mais de 2 anos{nAntigos > 0 && !antigos && ` (${nAntigos} escondidos)`}</label>
           <span className="spacer" />
+          {dados.oportunidades?.produtos?.length > 0 && (
+            <button className="btn btn-sm btn-outline" onClick={() => setVerOportunidades(!verOportunidades)}>{verOportunidades ? 'Esconder oportunidades' : 'Oportunidades de mercado'}</button>
+          )}
           <button className="btn btn-sm btn-outline" onClick={() => setVerAnalise(!verAnalise)}>{verAnalise ? 'Esconder análise' : 'Ver análise'}</button>
           <button className="btn btn-sm" onClick={comprarSugerido}>Comprar sugerido</button>
           <button className="btn btn-sm btn-outline" onClick={copiar}>Copiar para cotar</button>
@@ -371,6 +375,7 @@ export default function Compras() {
         </div>
       )}
 
+      {verOportunidades && <Oportunidades o={dados.oportunidades} itens={dados.itens} />}
       {verAnalise && <Analise linhas={linhas} precisa={precisa} hoje={hoje} />}
 
       <div className="compras-rolagem">
@@ -551,6 +556,47 @@ function Dica({ l, dias }) {
   if (l.qtd < l.sugestao * 0.6 && dura < precisa * 0.8) return <div className="dica pouco">pouco: dura {dura} dias, e a próxima compra só chega em {precisa}</div>
   if (l.qtd > l.sugestao * 1.6 && dura > precisa * 1.6) return <div className="dica muito">muito: estoque para {dura} dias</div>
   return <div className="dica">dura cerca de {dura} dias</div>
+}
+
+// O que o mercado procura, quanto custa lá fora e de quem dá para comprar (pesquisa semanal)
+const MARGEM = 0.3
+function Oportunidades({ o, itens }) {
+  const dataBr = (d) => (d ? d.split('-').reverse().join('/') : '')
+  return (
+    <div className="compras-analise oportunidades">
+      <b>Oportunidades de mercado</b>{' '}
+      <span className="muted">pesquisa automática do Claude, toda segunda-feira · última em {dataBr(o.pesquisadoEm)} · buscas no Google por mês na {o.regiao || 'região'} · só fabricantes que eu confirmei que existem; preço de revenda é sempre a cotar</span>
+      <div className="oportunidades-lista">
+        {o.produtos.map((p) => {
+          const meus = p.palavras.length ? itens.filter((i) => p.palavras.some((w) => i.descricao.toUpperCase().includes(w))) : []
+          const zerados = meus.filter((i) => i.estoque <= 0).length
+          return (
+            <div key={p.nome}>
+              <div className="oportunidade-topo">
+                <b>{p.nome}</b>
+                <span className="badge badge-azul">{n(p.buscasMes)} buscas/mês</span>
+                {meus.length ? <span className="badge badge-verde">já vendemos: {meus.length} itens</span> : <span className="badge badge-laranja">ainda não vendemos</span>}
+                {zerados > 0 && <span className="badge">{zerados} sem estoque hoje</span>}
+                {p.desde === o.pesquisadoEm && <span className="badge">novo</span>}
+              </div>
+              <div className="muted">{p.termos.map((t) => `"${t.termo}" ${n(t.buscas)}`).join(' · ')}</div>
+              {p.preco?.de > 0 ? (
+                <p><b>Preço no mercado:</b> de {brl(p.preco.de)} a {brl(p.preco.ate)} ({p.preco.unidade}). {p.preco.obs}{' '}
+                  <b>Conta da margem:</b> para vender pelo menor preço ({brl(p.preco.de)}) com {MARGEM * 100}% de margem, o custo precisa ficar em até {brl(p.preco.de * (1 - MARGEM))}; vendendo a {brl((p.preco.de + p.preco.ate) / 2)}, até {brl(((p.preco.de + p.preco.ate) / 2) * (1 - MARGEM))}. Conta simples, sem imposto e frete.</p>
+              ) : <p><b>Preço no mercado:</b> ainda sem referência confiável.</p>}
+              <p><b>Minha sugestão:</b> {p.sugestao.replace(/^Minha sugestão:\s*/i, '')}</p>
+              <p><b>De quem comprar:</b></p>
+              <ul>
+                {p.fornecedores.map((f) => (
+                  <li key={f.nome}><a href={f.link} target="_blank" rel="noopener noreferrer"><b>{f.nome}</b></a>: {f.oque}</li>
+                ))}
+              </ul>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
 }
 
 // Resumo didático da lista: o que comprar já, o que é esporádico e onde há estoque demais

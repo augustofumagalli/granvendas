@@ -368,3 +368,10 @@ input, select, textarea, button { font-family: inherit; font-size: 16px; }
 .compras-analise { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--laranja); border-radius: 12px; padding: 10px 14px; font-size: 13px; max-height: 38vh; overflow: auto; }
 .compras-analise ul { margin: 6px 0 0 18px; display: grid; gap: 4px; }
 .painel .blocos td.dica-conta { white-space: normal; min-width: 260px; font-size: 12.5px; line-height: 1.35; }
+.compras-analise.oportunidades { max-height: 62vh; border-left-color: var(--azul); }
+.oportunidades-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 10px; margin-top: 8px; }
+.oportunidades-lista > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.oportunidades-lista p { margin: 6px 0 0; line-height: 1.45; }
+.oportunidades-lista ul { margin: 2px 0 0 18px; }
+.oportunidade-topo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 2px; }
+.oportunidade-topo > b { font-size: 15px; }
