@@ -397,6 +397,7 @@ function Analise({ d }) {
           </tbody>
         </table>
       </section>
+      {d.custos && <Economia c={d.custos} juros={tarifas} />}
       <section>
         <h3>De quem você compra mercadoria</h3>
         <table>
@@ -408,6 +409,102 @@ function Analise({ d }) {
         </table>
       </section>
     </div>
+  )
+}
+
+// Dica curta para cada conta que se repete todo mês
+const DICAS = [
+  [/INTERNET|TELEFON/, 'Peça à operadora a revisão do plano e cote um concorrente: plano antigo costuma custar mais que o de cliente novo.'],
+  [/LUZ|ENERG/, 'Confira se a tarifa é a de comércio certa e desligue o que fica ligado à noite. Energia solar só compensa com conta bem maior.'],
+  [/SERASA/, 'O valor muda muito de um mês para o outro: veja se o plano de consultas é o do seu volume e consulte só antes de vender a prazo.'],
+  [/SISCOM|PBTEC|SOFTWARE/, 'Mensalidade de sistema: peça desconto para pagamento anual.'],
+  [/SEGURO/, 'Cote com outro corretor na renovação, com a mesma cobertura.'],
+  [/SEGURAN/, 'Cote outra empresa de monitoramento uma vez por ano.'],
+  [/TRANSPORT|FRETE/, 'Junte as cargas e cote o frete com duas transportadoras antes de cada compra grande.'],
+  [/COMBUST|VEICULO/, 'Acompanhe o gasto por veículo; o Roteiro do GranVendas mostra os quilômetros rodados para comparar.'],
+  [/PUBLICIDADE/, 'Mantenha só o que traz cliente: compare o gasto com os orçamentos que chegaram por esse canal.'],
+  [/ALUGUEL/, 'Negocie o reajuste antes do aniversário do contrato.'],
+  [/TERC/, 'Serviço mensal: confira se o valor ainda corresponde ao que é entregue.'],
+]
+
+// Taxas de cartão, tarifas de banco e contas fixas, com sugestões de economia
+function Economia({ c, juros }) {
+  const cartao = c.cartoes
+  const vendido = soma(cartao.modalidades)
+  const taxa = cartao.modalidades.reduce((t, m) => t + m.taxa, 0)
+  const media = (m) => (m.valor ? ((m.taxa / m.valor) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '0')
+  const parcelado = cartao.modalidades.find((m) => m.nome === 'Crédito parcelado')
+  const bancos = soma(c.tarifas)
+  const pacote = c.tarifas.find((t) => t.nome.startsWith('Pacote'))
+  const boletos = c.tarifas.find((t) => t.nome.startsWith('Boletos'))
+  const fixas = c.fixas.filter((f) => !/BRADESCO/.test(f.nome))
+  const dica = (f) => DICAS.find(([r]) => r.test(semAcento(`${f.tipo} ${f.nome}`).toUpperCase()))?.[1] || ''
+  const referencia = { 'Débito': '0,75% a 1,4%', 'Crédito à vista': '2,7% a 3,2%', 'Crédito parcelado': 'de 4% (2x) a 9% ou mais (12x)' }
+  return (
+    <>
+      <section className="larga">
+        <h3>Cartões <span className="muted">vendas dos últimos 12 meses · taxa calculada pela tabela cadastrada no SiSCom</span></h3>
+        <table>
+          <thead><tr><th>Forma</th><th className="num">Vendido</th><th className="num">Taxa média que você paga</th><th className="num">Custo em 12 meses</th><th>O que o mercado anuncia</th></tr></thead>
+          <tbody>
+            {cartao.modalidades.map((m) => (
+              <tr key={m.nome}><td><b>{m.nome}</b></td><td className="num">{brl(m.valor)}</td><td className="num">{media(m)}%</td><td className="num forte">{brl(m.taxa)}</td><td className="muted">{referencia[m.nome]}</td></tr>
+            ))}
+            <tr><td><b>Total</b></td><td className="num">{brl(vendido)}</td><td className="num">{media({ valor: vendido, taxa })}%</td><td className="num forte laranja">{brl(taxa)}</td><td /></tr>
+          </tbody>
+        </table>
+        <div className="sugestoes" style={{ marginTop: 10 }}>
+          {parcelado && (
+            <div className="economizar">
+              <small>Onde economizar</small>
+              <b>O parcelado custa {brl(parcelado.taxa)}: {pct(parcelado.taxa, taxa)}% de tudo o que você paga de cartão</b>
+              <p>Minha sugestão: preço à vista (Pix, dinheiro ou débito) diferente do preço parcelado, o que a lei permite, ou parcelar sem acréscimo só até 3 vezes. No Pix a loja não paga taxa. Se metade do parcelado virasse Pix, seriam cerca de {brl(parcelado.taxa / 2)} a menos por ano.</p>
+            </div>
+          )}
+          <div className="atacar">
+            <small>Onde atacar</small>
+            <b>Renegociar a tabela da Stone com uma proposta concorrente na mão</b>
+            <p>Sua tabela hoje vai de {cartao.tabela[0]?.taxa.toLocaleString('pt-BR')}% (débito) a {cartao.tabela[cartao.tabela.length - 1]?.taxa.toLocaleString('pt-BR')}% (parcelado longo). O débito está bom. No crédito à vista você paga 3,05% e o mercado anuncia de 2,7% a 3,2% para o seu volume, então há pouco a ganhar aí; o espaço maior é no parcelado e na bandeira Elo. Peça à Stone a revisão e leve uma simulação de outra maquininha.</p>
+          </div>
+          {cartao.elo.valor > 0 && (
+            <div className="atencao">
+              <small>Atenção</small>
+              <b>Elo: {brl(cartao.elo.valor)} vendidos a uma taxa média de {media(cartao.elo)}%</b>
+              <p>Na sua tabela a Elo custa bem mais que Visa e Master na mesma forma de pagamento (no débito, o dobro). Vale pedir à Stone a equiparação das bandeiras.</p>
+            </div>
+          )}
+        </div>
+      </section>
+      <section>
+        <h3>Bancos <span className="muted">tarifas debitadas em conta, 12 meses</span></h3>
+        <table>
+          <tbody>
+            {c.tarifas.map((t) => (
+              <tr key={t.nome}><td>{t.nome}<div className="muted">{t.bancos.map((b) => `${b.nome} ${brl(b.valor)}`).join(' · ')}</div></td><td className="num forte">{brl(t.valor)}</td></tr>
+            ))}
+            {juros > 0 && <tr><td>Juros e tarifas de empréstimo e rotativo<div className="muted">pagos por contas a pagar</div></td><td className="num forte">{brl(juros)}</td></tr>}
+            <tr><td><b>Total</b></td><td className="num forte laranja">{brl(bancos + juros)}</td></tr>
+          </tbody>
+        </table>
+        <p className="muted" style={{ marginTop: 8 }}>
+          <b>Minha sugestão:</b> o peso está no crédito, não nas tarifas do dia a dia. Antes de contratar ou renovar empréstimo, peça o custo total (juros, tarifa de contratação e IOF) em dois bancos.
+          {pacote && <> Os pacotes de serviço somam {brl(pacote.valor)} em {pacote.bancos.length} bancos: vale manter pacote pago só no banco principal e pedir isenção ou conta digital sem mensalidade nos outros.</>}
+          {boletos && <> Boleto está barato ({brl(boletos.valor / Math.max(boletos.qtd, 1))} por lançamento), não é prioridade.</>}
+        </p>
+      </section>
+      <section className="larga">
+        <h3>Contas que se repetem todo mês <span className="muted">pagas em pelo menos 6 dos últimos 12 meses</span></h3>
+        <table>
+          <thead><tr><th>Conta</th><th className="num">Média por mês</th><th className="num">Em 12 meses</th><th>Minha sugestão</th></tr></thead>
+          <tbody>
+            {fixas.map((f) => (
+              <tr key={f.nome + f.tipo}><td><b>{f.nome}</b><div className="muted">{f.tipo.toLowerCase()}</div></td><td className="num">{brl(f.valor / f.meses)}</td><td className="num forte">{brl(f.valor)}</td><td className="muted dica-conta">{dica(f)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted" style={{ marginTop: 8 }}>As faixas de mercado vêm de tabelas públicas de maquininhas e bancos pesquisadas em dezembro de 2026. Elas mudam com o faturamento e o prazo de recebimento: confirme com cada empresa antes de decidir.</p>
+      </section>
+    </>
   )
 }
 
