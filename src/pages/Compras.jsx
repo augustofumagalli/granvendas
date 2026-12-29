@@ -47,6 +47,9 @@ export default function Compras() {
   const [teto, setTeto] = useState(() => localStorage.getItem('compras.teto') || '')
   const [historico, setHistorico] = useState([])
   const [aberto, setAberto] = useState(null)
+  // coluna e sentido da ordenação; 'urgencia' é a ordem do que precisa ser pedido antes
+  const [ordem, setOrdemBruta] = useState(() => localStorage.getItem('compras.ordem') || 'ultima:desc')
+  const setOrdem = (o) => { localStorage.setItem('compras.ordem', o); setOrdemBruta(o) }
 
   const carregar = useCallback(async () => {
     const [d, p, c, h] = await Promise.all([
@@ -159,9 +162,40 @@ export default function Compras() {
     const t = subtotais.get(grupoForn(l)) || { itens: 0, valor: 0 }
     subtotais.set(grupoForn(l), { itens: t.itens + 1, valor: t.valor + l.qtd * (l.melhor?.preco || 0) })
   }
+  const ultimaDe = (l) => (fornecedor ? l.fornecedores.find((f) => f.forn === fornecedor) || null : ultimaCompra(l))
+  const valorDe = {
+    produto: (l) => l.descricao,
+    estoque: (l) => l.estoque,
+    saida: (l) => l.porDia,
+    ultima: (l) => ultimaDe(l)?.data,
+    pago: (l) => ultimaDe(l)?.preco,
+    menor: (l) => menorCompra(l)?.preco,
+    comprar: (l) => l.qtd,
+    total: (l) => (precisa(l) && l.melhor && l.qtd > 0 ? l.qtd * l.melhor.preco : null),
+  }
+  const [coluna, sentido] = ordem.split(':')
+  const vazio = (v) => v == null || v === ''
+  // quem não tem o dado (sem compra registrada, por exemplo) fica sempre no fim
+  const naOrdem = !valorDe[coluna] ? visiveis : [...visiveis].sort((a, b) => {
+    const va = valorDe[coluna](a), vb = valorDe[coluna](b)
+    if (vazio(va) || vazio(vb)) return vazio(va) - vazio(vb)
+    const c = typeof va === 'string' ? va.localeCompare(vb, 'pt-BR') : va - vb
+    return sentido === 'asc' ? c : -c
+  })
+  const Th = ({ col, num, children }) => (
+    <th className={num ? 'num' : ''}>
+      <button
+        className={'ordenar' + (coluna === col ? ' on' : '')}
+        title="Clique para ordenar; clique de novo para inverter"
+        onClick={() => setOrdem(coluna === col ? `${col}:${sentido === 'desc' ? 'asc' : 'desc'}` : `${col}:${col === 'produto' ? 'asc' : 'desc'}`)}
+      >
+        {children}{coluna === col ? (sentido === 'asc' ? ' ▲' : ' ▼') : ''}
+      </button>
+    </th>
+  )
   const emOrdem = agrupar
-    ? [...visiveis].sort((a, b) => (subtotais.get(grupoForn(b))?.valor || 0) - (subtotais.get(grupoForn(a))?.valor || 0) || grupoForn(a).localeCompare(grupoForn(b)))
-    : visiveis
+    ? [...naOrdem].sort((a, b) => (subtotais.get(grupoForn(b))?.valor || 0) - (subtotais.get(grupoForn(a))?.valor || 0) || grupoForn(a).localeCompare(grupoForn(b)))
+    : naOrdem
   const mostradas = emOrdem.slice(0, 300)
 
   const hoje = historico.at(-1)?.resumo
@@ -293,6 +327,18 @@ export default function Compras() {
           </label>
         </div>
         <div className="compras-acoes">
+          <label className="ordenar-por">Ordenar por{' '}
+            <select value={ordem} onChange={(e) => setOrdem(e.target.value)}>
+              <option value="ultima:desc">Última compra: mais recente</option>
+              <option value="ultima:asc">Última compra: mais antiga</option>
+              <option value="pago:desc">Preço pago: maior</option>
+              <option value="pago:asc">Preço pago: menor</option>
+              <option value="total:desc">Total: maior</option>
+              <option value="total:asc">Total: menor</option>
+              <option value="urgencia:asc">Mais urgente primeiro</option>
+              {!['ultima', 'pago', 'total', 'urgencia'].includes(coluna) && <option value={ordem}>Coluna clicada</option>}
+            </select>
+          </label>
           <label><input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} /> Agrupar por fornecedor</label>
           <label><input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mostrar o que não precisa comprar</label>
           <label><input type="checkbox" checked={antigos} onChange={(e) => setAntigos(e.target.checked)} /> Sem compra há mais de 2 anos{nAntigos > 0 && !antigos && ` (${nAntigos} escondidos)`}</label>
@@ -314,15 +360,15 @@ export default function Compras() {
         <table>
           <thead>
             <tr>
-              <th>Produto</th>
-              <th className="num">Estoque</th>
-              <th className="num">Saída/mês</th>
-              <th>Última compra</th>
-              <th className="num">Preço pago</th>
-              <th>Menor preço já pago</th>
+              <Th col="produto">Produto</Th>
+              <Th col="estoque" num>Estoque</Th>
+              <Th col="saida" num>Saída/mês</Th>
+              <Th col="ultima">Última compra</Th>
+              <Th col="pago" num>Preço pago</Th>
+              <Th col="menor">Menor preço já pago</Th>
               <th>Cotação</th>
-              <th className="num">Comprar</th>
-              <th className="num">Total</th>
+              <Th col="comprar" num>Comprar</Th>
+              <Th col="total" num>Total</Th>
             </tr>
           </thead>
           <tbody>
@@ -330,7 +376,7 @@ export default function Compras() {
               const cabeca = agrupar && (idx === 0 || grupoForn(mostradas[idx - 1]) !== grupoForn(l)) ? grupoForn(l) : null
               const info = dados.fornecedores?.[cabeca]
               // com um fornecedor escolhido, mostra a última compra feita dele
-              const ultima = fornecedor ? l.fornecedores.find((f) => f.forn === fornecedor) || null : ultimaCompra(l)
+              const ultima = ultimaDe(l)
               const menor = menorCompra(l)
               const cotacoes = rascunho.cotacoes[l.codigo] || []
               const cot = cotacoes.length ? cotacoes.reduce((a, b) => (b.preco < a.preco ? b : a)) : null
@@ -480,7 +526,16 @@ function Detalhe({ l, cotacoes, fornecedores, marcado, salvar, apagar, retirar, 
   const [forn, setForn] = useState('')
   const [preco, setPreco] = useState('')
   const ultima = ultimaCompra(l)
-  const comparar = [...cotacoes, ...l.fornecedores].sort((a, b) => a.preco - b.preco)
+  // abre da compra mais recente para a mais antiga; a cotação atual (sem data) conta como a mais nova
+  const [ordem, setOrdem] = useState('data:desc')
+  const [coluna, sentido] = ordem.split(':')
+  const valor = (c) => (coluna === 'preco' ? c.preco : new Date(c.data || '9999-12-31').getTime())
+  const comparar = [...cotacoes, ...l.fornecedores].sort((a, b) => (sentido === 'asc' ? valor(a) - valor(b) : valor(b) - valor(a)))
+  const titulo = (col, texto) => (
+    <button className={'ordenar' + (coluna === col ? ' on' : '')} title="Clique para ordenar; clique de novo para inverter" onClick={() => setOrdem(coluna === col ? `${col}:${sentido === 'desc' ? 'asc' : 'desc'}` : `${col}:${col === 'preco' ? 'asc' : 'desc'}`)}>
+      {texto}{coluna === col ? (sentido === 'asc' ? ' ▲' : ' ▼') : ''}
+    </button>
+  )
 
   const gravar = (e) => {
     e.preventDefault()
@@ -502,7 +557,7 @@ function Detalhe({ l, cotacoes, fornecedores, marcado, salvar, apagar, retirar, 
       {l.perfil === 'pontual' && <div className="aviso">Só uma saída no período: o sistema não sugere repor. Compre sob encomenda.</div>}
       {l.estoque < 0 && <div className="aviso">Saldo negativo no SiSCom: confira o estoque antes de comprar.</div>}
       <table>
-        <thead><tr><th>Fornecedor</th><th>Quando</th><th className="num">Quantidade</th><th className="num">Preço</th><th className="num">Contra a última</th><th /></tr></thead>
+        <thead><tr><th>Fornecedor</th><th>{titulo('data', 'Quando')}</th><th className="num">Quantidade</th><th className="num">{titulo('preco', 'Preço')}</th><th className="num">Contra a última</th><th /></tr></thead>
         <tbody>
           {comparar.map((c) => (
             <tr key={`${c.forn}-${c.data || 'cot'}`}>
