@@ -5,6 +5,30 @@
 //   node extrair-painel.js
 const { EMPRESA, conectar, texto, num, txt, data, arred, entrar, enviar } = require('./siscom')
 
+const fs = require('fs')
+const path = require('path')
+
+// Ideias de economia vindas da pesquisa semanal de mercado (sync/mercado.json, feito pelo Claude)
+function lerMercado() {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'mercado.json'), 'utf8'))
+    const curto = (v, n) => String(v ?? '').trim().slice(0, n)
+    return {
+      pesquisadoEm: curto(m.pesquisadoEm, 10),
+      ideias: (m.ideias || []).slice(0, 12).map((i) => ({
+        tema: curto(i.tema, 30),
+        titulo: curto(i.titulo, 140),
+        texto: curto(i.texto, 600),
+        fonte: curto(i.fonte, 60),
+        link: /^https:\/\//.test(String(i.link || '')) ? curto(i.link, 300) : '',
+        desde: curto(i.desde, 10),
+      })).filter((i) => i.titulo),
+    }
+  } catch {
+    return null
+  }
+}
+
 const VENDA = 1
 const ORCAMENTO = 99
 const BALCAO = 1 // cliente genérico "consumidor": não entra nos sumidos
@@ -391,6 +415,7 @@ async function main() {
     faturamento,
     analise,
     custos,
+    mercado: lerMercado(),
     devedores: [...devedores.values()].sort((a, b) => b.valor - a.valor).slice(0, 40),
     receber: fatia(aReceber),
     pagar: fatia(aPagar),
