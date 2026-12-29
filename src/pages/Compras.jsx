@@ -18,6 +18,13 @@ const montarRascunho = (pedido, cotacoes) => {
 }
 
 const n = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+// saída por mês é uma média: mostra inteiro para peça e uma casa para metro, quilo e litro
+const FRACIONADAS = ['MT', 'M', 'KG', 'LT', 'L', 'M2', 'M3']
+const saidaMes = (l) => {
+  const v = l.porDia * 30
+  if (v > 0 && v < 1) return 'menos de 1'
+  return v.toLocaleString('pt-BR', { maximumFractionDigits: FRACIONADAS.includes(String(l.unidade).toUpperCase()) ? 1 : 0 })
+}
 const dataBr = (d) => d.split('-').reverse().join('/')
 const contem = (texto, busca) => {
   const alvo = semAcento(texto)
@@ -47,6 +54,7 @@ export default function Compras() {
   const [teto, setTeto] = useState(() => localStorage.getItem('compras.teto') || '')
   const [historico, setHistorico] = useState([])
   const [aberto, setAberto] = useState(null)
+  const [verAnalise, setVerAnalise] = useState(false)
   // coluna e sentido da ordenação; 'urgencia' é a ordem do que precisa ser pedido antes
   const [ordem, setOrdemBruta] = useState(() => localStorage.getItem('compras.ordem') || 'ultima:desc')
   const setOrdem = (o) => { localStorage.setItem('compras.ordem', o); setOrdemBruta(o) }
@@ -244,10 +252,16 @@ export default function Compras() {
     gravar(supabase.from('compras_cotacoes').delete().match({ codigo, fornecedor: forn }))
   }
 
-  const recomecar = () => {
-    if (!window.confirm('Apagar as quantidades digitadas e os itens incluídos ou retirados de toda a equipe? As cotações ficam.')) return
-    setRascunho({ ...rascunho, qtd: {}, incluidos: [], retirados: [] })
-    gravar(supabase.from('compras_pedido').delete().gt('codigo', -1))
+  // aceita a sugestão inteira: volta todas as quantidades ao sugerido e mostra o pedido por fornecedor
+  const comprarSugerido = () => {
+    const mexido = Object.keys(rascunho.qtd).length || rascunho.incluidos.length || rascunho.retirados.length
+    if (mexido && !window.confirm('Usar a quantidade sugerida em todos os itens? As quantidades digitadas e os itens incluídos ou retirados pela equipe são apagados. As cotações ficam.')) return
+    if (mexido) {
+      setRascunho({ ...rascunho, qtd: {}, incluidos: [], retirados: [] })
+      gravar(supabase.from('compras_pedido').delete().gt('codigo', -1))
+    }
+    setAgrupar(true)
+    toast('Pedido montado com as quantidades sugeridas, separado por fornecedor.')
   }
 
   const copiar = async () => {
@@ -343,9 +357,10 @@ export default function Compras() {
           <label><input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mostrar o que não precisa comprar</label>
           <label><input type="checkbox" checked={antigos} onChange={(e) => setAntigos(e.target.checked)} /> Sem compra há mais de 2 anos{nAntigos > 0 && !antigos && ` (${nAntigos} escondidos)`}</label>
           <span className="spacer" />
-          <button className="btn-ghost" onClick={recomecar}>Voltar às sugestões</button>
+          <button className="btn btn-sm btn-outline" onClick={() => setVerAnalise(!verAnalise)}>{verAnalise ? 'Esconder análise' : 'Ver análise'}</button>
+          <button className="btn btn-sm" onClick={comprarSugerido}>Comprar sugerido</button>
           <button className="btn btn-sm btn-outline" onClick={copiar}>Copiar para cotar</button>
-          <button className="btn btn-sm" onClick={excel}>Baixar Excel</button>
+          <button className="btn btn-sm btn-outline" onClick={excel}>Baixar Excel</button>
         </div>
       </div>
 
@@ -355,6 +370,8 @@ export default function Compras() {
           {antes && ` · em ${dataBr(antes.dia)}: ${antes.resumo.faltas} zerados, ${mil(antes.resumo.valorParado)} parados`}
         </div>
       )}
+
+      {verAnalise && <Analise linhas={linhas} precisa={precisa} hoje={hoje} />}
 
       <div className="compras-rolagem">
         <table>
@@ -405,7 +422,8 @@ export default function Compras() {
                         {marcado && l.folga !== null && l.folga <= 7 && (
                           <span className="badge badge-laranja">{l.cobertura === 0 ? 'sem estoque' : l.folga <= 0 ? 'pedir já' : `pedir em até ${l.folga} d`}</span>
                         )}
-                        {l.perfil === 'pontual' && <span className="badge">venda pontual</span>}
+                        {l.perfil === 'pontual' && <span className="badge badge-azul" title="Só uma saída no período: não é item de giro">venda esporádica</span>}
+                        {l.perfil === 'irregular' && <span className="badge" title="Sai em menos de 4 de cada 10 semanas">sai de vez em quando</span>}
                         {fora.has(l.codigo) && <span className="badge">fora do teto</span>}
                         {l.aCaminho > 0 && <span className="badge badge-verde">a caminho {n(l.aCaminho)}</span>}
                       </div>
@@ -413,7 +431,7 @@ export default function Compras() {
                     <td className="num estoque" data-rotulo="Estoque" title={l.estoque < 0 ? 'Saldo negativo no SiSCom: conferir o estoque' : undefined}>
                       {l.estoque < 0 && '⚠ '}{n(l.estoque)} <span className="muted">{l.unidade}</span>
                     </td>
-                    <td className="num" data-rotulo="Saída/mês">{n(l.porDia * 30)}</td>
+                    <td className="num" data-rotulo="Saída/mês">{saidaMes(l)}</td>
                     <td data-rotulo="Última compra">
                       {ultima ? <>{dataBr(ultima.data)}<div className="muted">{ultima.forn}</div></> : <span className="muted">sem registro</span>}
                     </td>
@@ -430,6 +448,7 @@ export default function Compras() {
                     </td>
                     <td className="num" data-rotulo={`Comprar (${l.unidade})`}>
                       <Quantidade l={l} marcado={marcado} aoTeclar={proximo} salvar={(v) => salvarPedido(l.codigo, incluir(l, v))} />
+                      {marcado && <Dica l={l} dias={dias} />}
                     </td>
                     <td className="num" data-rotulo="Total">{marcado && l.melhor && l.qtd > 0 ? brl(l.qtd * l.melhor.preco) : '—'}</td>
                   </tr>
@@ -519,6 +538,40 @@ function Quantidade({ l, marcado, aoTeclar, salvar }) {
         setDigitado(null)
       }}
     />
+  )
+}
+
+// Diz, em palavras, se a quantidade é pouca, muita ou na medida
+function Dica({ l, dias }) {
+  if (!(l.qtd > 0)) return null
+  if (l.perfil === 'pontual') return <div className="dica aviso-dica">esporádico: compre só sob encomenda</div>
+  if (!(l.porDia > 0)) return null
+  const dura = Math.round((Math.max(l.estoque, 0) + (l.aCaminho || 0) + l.qtd) / l.porDia)
+  const precisa = l.prazo + dias
+  if (l.qtd < l.sugestao * 0.6 && dura < precisa * 0.8) return <div className="dica pouco">pouco: dura {dura} dias, e a próxima compra só chega em {precisa}</div>
+  if (l.qtd > l.sugestao * 1.6 && dura > precisa * 1.6) return <div className="dica muito">muito: estoque para {dura} dias</div>
+  return <div className="dica">dura cerca de {dura} dias</div>
+}
+
+// Resumo didático da lista: o que comprar já, o que é esporádico e onde há estoque demais
+function Analise({ linhas, precisa, hoje }) {
+  const valor = (l) => Math.max(l.estoque, 0) * (ultimaCompra(l)?.preco || 0)
+  const naLista = linhas.filter(precisa)
+  const urgentes = naLista.filter((l) => l.perfil !== 'pontual' && (l.folga ?? 1) <= 0)
+  const esporadicos = linhas.filter((l) => l.perfil === 'pontual' && l.estoque > 0)
+  const sobrando = linhas.filter((l) => l.porDia > 0 && l.estoque / l.porDia > 180).sort((a, b) => valor(b) - valor(a))
+  const total = (l) => brl(l.reduce((s, x) => s + valor(x), 0))
+  return (
+    <div className="compras-analise">
+      <b>Minha sugestão para a compra de hoje</b> <span className="muted">(feita pelo Claude com as saídas do SiSCom; a decisão é de quem compra)</span>
+      <ul>
+        <li><b>Comprar primeiro:</b> {urgentes.length} itens já passaram do ponto de pedido. São os marcados com "pedir já" ou "sem estoque". Se o dinheiro for curto, use o campo Teto e o sistema escolhe o que não pode faltar.</li>
+        <li><b>Como ler a quantidade:</b> embaixo de cada quantidade aparece quantos dias ela dura. "Pouco" quer dizer que acaba antes de a próxima compra chegar; "muito" quer dizer dinheiro parado na prateleira.</li>
+        <li><b>Venda esporádica:</b> {esporadicos.length} itens em estoque tiveram só uma saída no período ({total(esporadicos)} parados neles). Não são itens de giro: minha sugestão é comprar só com o pedido do cliente na mão.</li>
+        <li><b>Onde não comprar:</b> {sobrando.length} itens têm estoque para mais de 6 meses ({total(sobrando)}).{sobrando.length > 0 && <> Os maiores: {sobrando.slice(0, 4).map((l) => `${l.descricao} (${Math.round(l.estoque / l.porDia / 30)} meses)`).join('; ')}.</>}</li>
+        {hoje && <li><b>Dinheiro parado:</b> {brl(hoje.valorParado)} em itens sem nenhuma saída há 4 meses. Vale uma promoção ou oferecer esses itens nos orçamentos antes de comprar parecido.</li>}
+      </ul>
+    </div>
   )
 }
 
