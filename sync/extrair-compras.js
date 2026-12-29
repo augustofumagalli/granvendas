@@ -5,6 +5,35 @@
 const { cfg, EMPRESA, conectar, texto, num, txt, data, arred, entrar, enviar } = require('./siscom')
 
 // códigos de operação (TBTIPOMOVIMENTOSAIDA / ENTRADA): abaixo de 200 é saída
+const fs = require('fs')
+const path = require('path')
+
+// Oportunidades de produto vindas da pesquisa semanal (sync/oportunidades.json, feito pelo Claude)
+function lerOportunidades() {
+  try {
+    const o = JSON.parse(fs.readFileSync(path.join(__dirname, 'oportunidades.json'), 'utf8'))
+    const curto = (v, n) => String(v ?? '').trim().slice(0, n)
+    const link = (v) => (/^https:\/\//.test(String(v || '')) ? curto(v, 300) : '')
+    const valor = (v) => (Number(v) > 0 ? Number(v) : 0)
+    return {
+      pesquisadoEm: curto(o.pesquisadoEm, 10),
+      regiao: curto(o.regiao, 40),
+      produtos: (o.produtos || []).slice(0, 12).map((p) => ({
+        nome: curto(p.nome, 80),
+        buscasMes: valor(p.buscasMes),
+        termos: (p.termos || []).slice(0, 6).map((t) => ({ termo: curto(t.termo, 50), buscas: valor(t.buscas) })),
+        palavras: (p.palavras || []).slice(0, 6).map((w) => curto(w, 30).toUpperCase()).filter(Boolean),
+        preco: p.preco ? { de: valor(p.preco.de), ate: valor(p.preco.ate), unidade: curto(p.preco.unidade, 40), obs: curto(p.preco.obs, 300) } : null,
+        fornecedores: (p.fornecedores || []).slice(0, 6).map((f) => ({ nome: curto(f.nome, 60), oque: curto(f.oque, 200), link: link(f.link) })).filter((f) => f.nome && f.link),
+        sugestao: curto(p.sugestao, 600),
+        desde: curto(p.desde, 10),
+      })).filter((p) => p.nome),
+    }
+  } catch {
+    return null
+  }
+}
+
 const VENDA = 1
 const SAIDAS = [1, 6, 53, 55] // venda, remessa de venda futura, saída por alteração, produção
 const SAIDA_ALTERACAO = 53 // venda sem nota ou ajuste de estoque
@@ -258,7 +287,7 @@ async function main() {
 
   const geradoEm = new Date().toISOString()
   const sessao = await entrar()
-  await enviar(sessao, 'compras_dados', { id: 1, gerado_em: geradoEm, dados: { itens, fornecedores: infoForn, prazoPadrao } })
+  await enviar(sessao, 'compras_dados', { id: 1, gerado_em: geradoEm, dados: { itens, fornecedores: infoForn, prazoPadrao, oportunidades: lerOportunidades() } })
   const d = new Date()
   const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   await enviar(sessao, 'compras_historico', { dia, resumo })
