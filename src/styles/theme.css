@@ -262,6 +262,9 @@ input, select, textarea, button { font-family: inherit; font-size: 16px; }
 .compras th { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; font-size: 11.5px; font-weight: 600; text-align: left; padding: 8px 10px; white-space: nowrap; }
 .compras td { padding: 4px 10px; line-height: 1.3; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .compras .num { text-align: right; white-space: nowrap; }
+.compras th button.ordenar { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0; white-space: nowrap; }
+.compras th button.ordenar:hover, .compras th button.ordenar.on { color: #FFB877; }
+.compras .ordenar-por select { width: auto; height: 30px; margin-left: 4px; font-size: 12.5px; }
 .compras .forte { font-weight: 700; font-size: 14px; }
 .compras tbody tr:hover, .compras tr.aberta { background: #30302e; }
 .compras tr.fora .produto button { color: var(--texto-suave); }
